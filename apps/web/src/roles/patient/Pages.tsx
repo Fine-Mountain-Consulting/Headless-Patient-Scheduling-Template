@@ -1,18 +1,19 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowPathIcon, CalendarDaysIcon, ClipboardDocumentListIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline';
-import { Button, PageHeader } from '../../ui';
+import { ArrowPathIcon, CalendarDaysIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { Button, PageHeader, type Column } from '../../ui';
 import { useSession } from '../../lib/session';
 import { asBool, asText, rangeEnd, refId, refName, refs, useList, useRunAction, useUpdate, type Rec } from '../../lib/records';
 import { actionApplies, actionOf, type EntityInfo } from '../../lib/schema';
 import { age, formatDate, formatDateLong, formatRange, isPast, minutesBetween, relative, todayKey } from '../../lib/format';
 import { useTitle } from '../../lib/hooks';
 import { RecordFields, RecordForm } from '../../components/fields';
+import { EntityTable } from '../../components/EntityTable';
 import { RecordDrawer } from '../../components/RecordDrawer';
 import { Avatar, Empty, InlineError, Page, Panel, StatusPill, useToast } from '../../components/ui';
-import { AppointmentRow, apptEnd, isCancelled, splitAppointments } from '../shared/cards';
+import { apptEnd, isCancelled, splitAppointments } from '../shared/cards';
 import { ScheduleCalendar, type CalendarView, type TimedEvent } from '../shared/Calendar';
-import { DetailList, GroupedByMonth, Loading, Segmented, useBookingInfo, useEntity, useOpenParam } from '../shared/common';
+import { DetailList, Loading, Segmented, useBookingInfo, useEntity, useOpenParam } from '../shared/common';
 import { AccountSettings } from '../shared/Account';
 import { NotAvailable } from '../shared/EntityPages';
 import { personName } from './Doctors';
@@ -24,7 +25,7 @@ export const PatientAppointments = () => {
   const { schema, entity } = useEntity('appointment');
   const doctors = useEntity('doctor').entity;
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'upcoming' | 'past' | 'calendar'>('upcoming');
+  const [tab, setTab] = useState<'table' | 'calendar'>('table');
   const [view, setView] = useState<CalendarView>('month');
   const [date, setDate] = useState(todayKey());
   const [openId, setOpen] = useOpenParam();
@@ -32,14 +33,13 @@ export const PatientAppointments = () => {
   const canBook = Boolean(booking.data?.enabled);
   const list = useList('appointment', { rows: 1000, sort: 'dateTime', order: 'asc', source: 'patient-appointments' }, Boolean(entity?.can.read));
   const records = list.data?.records ?? [];
-  const { upcoming, past } = useMemo(() => splitAppointments(records), [records]);
+  const { upcoming } = useMemo(() => splitAppointments(records), [records]);
   const events = useMemo<TimedEvent[]>(
     () => records.map((a) => ({ id: a.id, start: asText(a.dateTime), end: apptEnd(a), label: refName(a.doctor) || 'Appointment', tone: isCancelled(a) ? 'danger' : isPast(apptEnd(a) ?? a.dateTime) ? 'neutral' : 'info' })),
     [records],
   );
   if (!schema) return null;
   if (!entity?.can.read) return <NotAvailable />;
-  const shown = tab === 'upcoming' ? upcoming : past;
   const findDoctor = doctors?.can.read && doctors.listable;
 
   return (
@@ -60,34 +60,36 @@ export const PatientAppointments = () => {
         value={tab}
         onChange={setTab}
         options={[
-          { id: 'upcoming', label: 'Upcoming', count: upcoming.filter((a) => !isCancelled(a)).length },
-          { id: 'past', label: 'Past', count: past.length },
+          { id: 'table', label: 'All appointments', count: list.data ? records.length : undefined },
           { id: 'calendar', label: 'Calendar' },
         ]}
       />
       {tab === 'calendar' ? (
         <ScheduleCalendar view={view} onViewChange={setView} date={date} onDateChange={setDate} events={events} loading={list.isLoading} onEventClick={setOpen} />
-      ) : list.isLoading ? (
-        <Loading />
-      ) : list.error ? (
-        <InlineError error={list.error} onRetry={() => void list.refetch()} />
-      ) : shown.length === 0 ? (
-        <Empty
-          icon={<CalendarDaysIcon className="h-6 w-6" />}
-          title={tab === 'upcoming' ? 'No upcoming appointments' : 'No past appointments'}
-          action={
-            tab === 'upcoming' &&
-            canBook && (
-              <Button variant="primary" onClick={() => navigate(findDoctor ? '/patient/doctors' : '/patient/book')}>
-                Find a doctor
-              </Button>
-            )
-          }
-        >
-          {tab === 'upcoming' ? (canBook ? 'Choose a doctor and pick a time that works for you.' : 'When a visit is booked, it shows up here.') : undefined}
-        </Empty>
       ) : (
-        <GroupedByMonth records={shown} dateKey="dateTime" render={(a) => <AppointmentRow key={a.id} appt={a} onOpen={() => setOpen(a.id)} />} />
+        <>
+          {upcoming.length === 0 && !list.isLoading && canBook && (
+            <Empty
+              icon={<CalendarDaysIcon className="h-6 w-6" />}
+              title="No upcoming appointments"
+              action={
+                <Button variant="primary" onClick={() => navigate(findDoctor ? '/patient/doctors' : '/patient/book')}>
+                  Find a doctor
+                </Button>
+              }
+            >
+              Choose a doctor and pick a time that works for you.
+            </Empty>
+          )}
+          <EntityTable
+            entity={entity}
+            columns={['dateTime', 'doctor', 'notes', 'status'].filter((c) => entity.readFields.includes(c))}
+            defaultSort={{ field: 'dateTime', order: 'desc' }}
+            onOpen={(r) => setOpen(r.id)}
+            emptyTitle="No appointments yet"
+            source="patient-appointments"
+          />
+        </>
       )}
       <RecordDrawer
         entity={entity}
@@ -172,64 +174,56 @@ export const PatientPrescriptions = () => {
   useTitle('My prescriptions');
   const { schema, entity } = useEntity('prescription');
   const [openId, setOpen] = useOpenParam();
-  const list = useList('prescription', { rows: 500, sort: entity?.readFields.includes('date') ? 'date' : undefined, order: 'desc', source: 'patient-prescriptions' }, Boolean(entity?.can.read));
   const refills = useRefillsByPrescription('patient-prescriptions');
+  const action = actionOf(entity, /refill/i);
+  const refillColumns = useMemo<Array<Column<Rec>>>(
+    () => [
+      {
+        key: 'x-refill-status',
+        header: 'Refill',
+        render: (m) => {
+          const latest = (refills.map.get(m.id) ?? [])[0];
+          const pending = (refills.map.get(m.id) ?? []).some((r) => !asBool(r.yesNo));
+          return latest ? <StatusPill value={refills.known && pending ? 'Refill requested' : `Refill ${refillStatus(latest).toLowerCase()}`} /> : null;
+        },
+      },
+      {
+        key: 'x-refill',
+        header: '',
+        align: 'right',
+        render: (m) =>
+          action && actionApplies(action, m) ? (
+            <span onClick={(e) => e.stopPropagation()}>
+              {refills.known ? (
+                <RefillButton prescription={m} actionKey={action.key} label={action.label} pending={(refills.map.get(m.id) ?? []).some((r) => !asBool(r.yesNo))} size="sm" />
+              ) : (
+                <Button size="sm" variant="ghost" onClick={() => setOpen(m.id)}>
+                  {action.label}
+                </Button>
+              )}
+            </span>
+          ) : null,
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [refills.map, refills.known, action],
+  );
   if (!schema) return null;
   if (!entity?.can.read) return <NotAvailable />;
-  const records = list.data?.records ?? [];
-  const action = actionOf(entity, /refill/i);
 
   return (
     <Page>
       <PageHeader title="My prescriptions" description="Medications your doctors prescribed. Request a refill when you’re running low." />
-      {list.isLoading ? (
-        <Loading />
-      ) : list.error ? (
-        <InlineError error={list.error} onRetry={() => void list.refetch()} />
-      ) : records.length === 0 ? (
-        <Empty icon={<ClipboardDocumentListIcon className="h-6 w-6" />} title="No prescriptions yet">
-          Prescriptions from your visits appear here.
-        </Empty>
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {records.map((m) => {
-            const requests = refills.map.get(m.id) ?? [];
-            const pending = requests.some((r) => !asBool(r.yesNo));
-            const latest = requests[0];
-            return (
-              <div key={m.id} className="flex flex-col rounded-2xl border border-steel-200 bg-white shadow-sm">
-                <button
-                  type="button"
-                  onClick={() => setOpen(m.id)}
-                  className="flex flex-1 flex-col rounded-t-2xl p-5 text-left transition hover:bg-steel-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-lg font-semibold text-steel-900">{asText(m.medicationGiven) || 'Prescription'}</p>
-                      {m.quantity !== undefined && m.quantity !== null && m.quantity !== '' && <p className="text-sm text-steel-600">Quantity: {asText(m.quantity)}</p>}
-                    </div>
-                    {latest && <StatusPill value={refills.known && pending ? 'Refill requested' : `Refill ${refillStatus(latest).toLowerCase()}`} />}
-                  </div>
-                  <p className="mt-3 truncate text-sm text-steel-500">
-                    {[refName(m.doctor), formatDate(m.date), refName(m.appointment) && `Visit: ${refName(m.appointment)}`].filter(Boolean).join(' · ')}
-                  </p>
-                </button>
-                {action && actionApplies(action, m) && (
-                  <div className="flex justify-end border-t border-steel-100 px-4 py-2.5">
-                    {refills.known ? (
-                      <RefillButton prescription={m} actionKey={action.key} label={action.label} pending={pending} size="sm" />
-                    ) : (
-                      <Button size="sm" variant="ghost" onClick={() => setOpen(m.id)}>
-                        {action.label}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      <EntityTable
+        entity={entity}
+        columns={['medicationGiven', 'quantity', 'doctor', 'date'].filter((c) => entity.readFields.includes(c))}
+        extraColumns={refillColumns}
+        defaultSort={entity.readFields.includes('date') ? { field: 'date', order: 'desc' } : undefined}
+        onOpen={(r) => setOpen(r.id)}
+        emptyTitle="No prescriptions yet"
+        emptyDescription="Prescriptions from your visits appear here."
+        source="patient-prescriptions"
+      />
       <RecordDrawer
         entity={entity}
         id={openId}

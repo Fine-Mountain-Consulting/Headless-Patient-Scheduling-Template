@@ -9,15 +9,16 @@
  * Working hours are the feature "Doctor working hours".
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDaysIcon, ClockIcon, PlusIcon, SunIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, ConfirmDialog, cx, FormField, PageHeader, Select, Switch, TextInput } from '../../ui';
-import { asBool, asText, rangeEnd, useCreate, useDelete, useList, useRecord, useUpdate, type Rec } from '../../lib/records';
+import { ClockIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { Button, ConfirmDialog, cx, FormField, PageHeader, Select, Switch, TextInput, type Column } from '../../ui';
+import { asBool, asText, useCreate, useDelete, useRecord, useUpdate, type Rec } from '../../lib/records';
 import { entityOf, fieldOf, useSchema, type EntityInfo } from '../../lib/schema';
-import { addDays, formatRange, rangeValue, timezone, todayKey } from '../../lib/format';
+import { addDays, rangeValue, timezone, todayKey } from '../../lib/format';
 import { useTitle } from '../../lib/hooks';
 import { ApiError } from '../../lib/api';
 import { CreateDrawer } from '../../components/RecordDrawer';
-import { Empty, InlineError, Page, Panel, Section, SkeletonRows, StatusPill, useToast } from '../../components/ui';
+import { EntityTable } from '../../components/EntityTable';
+import { InlineError, Page, Panel, Section, SkeletonRows, StatusPill, useToast } from '../../components/ui';
 import { useMyRecordId } from '../shared/common';
 import { DEFAULT_HOURS, hoursFrom, WEEKDAYS, weekdayOf } from '../../../../../packages/core/src/booking/slots';
 
@@ -94,16 +95,13 @@ const upcomingFilter = (entity: EntityInfo) => {
 };
 
 const MyRequests = ({ entity }: { entity: EntityInfo }) => {
-  const list = useList('time-off-request', { rows: 200, sort: 'dateTime', order: 'asc', filters: upcomingFilter(entity), source: 'doctor-time-off' });
-  const records = list.data?.records ?? [];
   return (
     <Section title="My requests" description="Upcoming time off you’ve asked for.">
       <RangeList
         entity={entity}
-        query={list}
-        records={records}
+        nameField="reason"
+        source="doctor-time-off"
         empty="No upcoming requests"
-        title={(r) => asText(r.reason) || 'Time off'}
         badge={(r) => <StatusPill value={asBool(r.accepted) ? 'Accepted' : 'Pending'} />}
         deleteTitle="Withdraw this request?"
         deleteLabel="Withdraw"
@@ -113,7 +111,6 @@ const MyRequests = ({ entity }: { entity: EntityInfo }) => {
 };
 
 const DaysOff = ({ entity }: { entity: EntityInfo }) => {
-  const list = useList('days-off', { rows: 200, sort: 'dateTime', order: 'asc', filters: upcomingFilter(entity), source: 'doctor-days-off' });
   const create = useCreate('days-off');
   const toast = useToast();
   const [adding, setAdding] = useState(false);
@@ -129,7 +126,7 @@ const DaysOff = ({ entity }: { entity: EntityInfo }) => {
         )
       }
     >
-      <RangeList entity={entity} query={list} records={list.data?.records ?? []} empty="No upcoming days off" title={(r) => asText(r.daysOffName) || 'Day off'} deleteTitle="Remove this day off?" deleteLabel="Remove" />
+      <RangeList entity={entity} nameField="daysOffName" source="doctor-days-off" empty="No upcoming days off" deleteTitle="Remove this day off?" deleteLabel="Remove" />
       <CreateDrawer open={adding} onClose={() => setAdding(false)} title="Add a day off">
         <RangeForm
           nameLabel="Name"
@@ -148,21 +145,20 @@ const DaysOff = ({ entity }: { entity: EntityInfo }) => {
   );
 };
 
+/** Upcoming time off or days off, as a full table, with a remove button per row where allowed. */
 const RangeList = ({
   entity,
-  query,
-  records,
+  nameField,
+  source,
   empty,
-  title,
   badge,
   deleteTitle,
   deleteLabel,
 }: {
   entity: EntityInfo;
-  query: { isLoading: boolean; error: unknown; refetch: () => unknown };
-  records: Rec[];
+  nameField: string;
+  source: string;
   empty: string;
-  title: (r: Rec) => string;
   badge?: (r: Rec) => React.ReactNode;
   deleteTitle: string;
   deleteLabel: string;
@@ -170,33 +166,38 @@ const RangeList = ({
   const del = useDelete(entity.slug);
   const toast = useToast();
   const [deleting, setDeleting] = useState<Rec | null>(null);
-  if (query.isLoading) return <SkeletonRows rows={2} />;
-  if (query.error) return <InlineError error={query.error} onRetry={() => void query.refetch()} />;
-  return (
-    <>
-      {records.length === 0 ? (
-        <Empty icon={<SunIcon className="h-6 w-6" />} title={empty} />
-      ) : (
-        <Panel>
-          {records.map((r) => (
-            <div key={r.id} className="flex items-center gap-4 border-b border-steel-100 px-5 py-3.5 last:border-b-0">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-                <CalendarDaysIcon className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium text-steel-900">{title(r)}</p>
-                <p className="truncate text-sm text-steel-500">{formatRange(r.dateTime, rangeEnd(r, 'dateTime'))}</p>
-              </div>
-              {badge?.(r)}
-              {entity.can.delete && (
+  const extraColumns = useMemo<Array<Column<Rec>>>(
+    () => [
+      ...(badge ? [{ key: 'x-status', header: 'Status', render: badge }] : []),
+      ...(entity.can.delete
+        ? [
+            {
+              key: 'x-remove',
+              header: '',
+              align: 'right' as const,
+              render: (r: Rec) => (
                 <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" icon={<TrashIcon className="h-4 w-4" />} onClick={() => setDeleting(r)}>
                   {deleteLabel}
                 </Button>
-              )}
-            </div>
-          ))}
-        </Panel>
-      )}
+              ),
+            },
+          ]
+        : []),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [entity.can.delete, deleteLabel],
+  );
+  return (
+    <>
+      <EntityTable
+        entity={entity}
+        columns={[nameField, 'dateTime'].filter((c) => entity.readFields.includes(c))}
+        extraColumns={extraColumns}
+        filters={upcomingFilter(entity)}
+        defaultSort={{ field: 'dateTime', order: 'asc' }}
+        emptyTitle={empty}
+        source={source}
+      />
       <ConfirmDialog
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}
