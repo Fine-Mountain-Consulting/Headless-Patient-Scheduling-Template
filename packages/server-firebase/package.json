@@ -1,0 +1,24 @@
+{
+  "name": "@headless/server-firebase",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Firebase host: one Cloud Function (v2, Cloud Run) that serves the whole site. Core is bundled in by build.mjs and must not be listed here: Cloud Build installs every listed package from npm, and @headless/core is not published (npm workspaces link it locally).",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.9.0"
+  }
+}

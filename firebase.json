@@ -1,0 +1,18 @@
+{
+  "functions": [
+    {
+      "source": "packages/server-firebase",
+      "codebase": "patient-scheduling",
+      "ignore": [
+        "node_modules",
+        "src",
+        "*.log",
+        "build.mjs",
+        "tsconfig.json"
+      ],
+      "predeploy": [
+        "npm run build -w @headless/server-firebase"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "$comment": "What the Patient Scheduling screens use from the customer's Knack app, by Knack object and field NAME (keys differ between copies of a template). `entities` are required: sync fails without them. `optional` ones switch a feature off when missing. Renames are absorbed by the slug lock. Fields not listed here still appear in the generic screens wherever a Knack page shows them.",
+  "template": "patient-scheduling",
+  "roles": {
+    "patient": "Patient",
+    "doctor": "Doctor",
+    "admin": "Admin"
+  },
+  "entities": {
+    "Patient": [
+      "Name",
+      "Email",
+      "Phone",
+      "Birthdate",
+      "Health Conditions",
+      "Treatment and Medicines",
+      "Allergies"
+    ],
+    "Doctor": [
+      "Name",
+      "Email",
+      "Specialty",
+      "Phone",
+      "Address",
+      "Picture",
+      "Skills",
+      "Description"
+    ],
+    "Admin": [
+      "Name",
+      "Email"
+    ],
+    "Appointment": [
+      "Date/Time",
+      "Doctor",
+      "Patient",
+      "Notes"
+    ],
+    "Skills": [
+      "Skills Name"
+    ],
+    "Rates": [
+      "Rates Name",
+      "Price",
+      "Doctor"
+    ],
+    "Documents": [
+      "Name",
+      "File",
+      "Prescribing Doctor",
+      "Patient",
+      "Date/Time"
+    ],
+    "Time Off Request": [
+      "Reason",
+      "Doctor",
+      "Accepted",
+      "Date/Time"
+    ],
+    "Days Off": [
+      "Days Off Name",
+      "Doctor",
+      "Date/Time"
+    ],
+    "Prescription": [
+      "Medication Given",
+      "Appointment",
+      "Doctor",
+      "Patient",
+      "Date",
+      "Quantity",
+      "Notes"
+    ],
+    "Prescription Refill Request": [
+      "Prescription",
+      "Yes/No",
+      "Date"
+    ]
+  },
+  "optional": {
+    "Appointment": [
+      "Status"
+    ],
+    "Doctor": [
+      "Available Days",
+      "Day Starts",
+      "Day Ends",
+      "Appointment Length",
+      "Online Booking"
+    ]
+  },
+  "booking": {
+    "$comment": "Online booking. Everything is matched by Knack name. Appointment Date/Time is a calendar field, so each booking stores its start and end. The doctor schedule fields are optional: missing ones fall back to Mon-Fri, 9-5, 30-minute appointments. Days Off and accepted Time Off Requests block a doctor's time.",
+    "appointments": "Appointment",
+    "date": "Date/Time",
+    "doctor": "Doctor",
+    "patient": "Patient",
+    "reason": "Notes",
+    "status": "Status",
+    "cancelledStatuses": [
+      "Cancelled"
+    ],
+    "doctors": "Doctor",
+    "specialty": "Specialty",
+    "availableDays": "Available Days",
+    "dayStarts": "Day Starts",
+    "dayEnds": "Day Ends",
+    "appointmentLength": "Appointment Length",
+    "onlineBooking": "Online Booking",
+    "blocks": [
+      {
+        "table": "Days Off",
+        "start": "Date/Time",
+        "doctor": "Doctor"
+      },
+      {
+        "table": "Time Off Request",
+        "start": "Date/Time",
+        "doctor": "Doctor",
+        "when": {
+          "Accepted": true
+        }
+      }
+    ]
+  },
+  "features": {
+    "$comment": "Abilities the headless app adds that the stock Knack template has no page for. Each is OFF until an Admin switches it on (Admin > Overview > Portal features). Grants are always limited to the signed-in user’s own records, and show in the Access map as \"Portal feature\". Everything else comes from the Knack pages.",
+    "doctor-time-off": {
+      "title": "Doctor time off",
+      "description": "Doctors see whether their time-off requests were accepted, and keep their own Days Off (the template's \"My Days Off\" page is empty). Days off block online booking.",
+      "grants": [
+        {
+          "role": "doctor",
+          "entity": "Time Off Request",
+          "actions": [
+            "read"
+          ],
+          "own": "Doctor",
+          "fields": [
+            "Reason",
+            "Date/Time",
+            "Accepted"
+          ]
+        },
+        {
+          "role": "doctor",
+          "entity": "Days Off",
+          "actions": [
+            "read",
+            "create",
+            "delete"
+          ],
+          "own": "Doctor",
+          "fields": [
+            "Days Off Name",
+            "Date/Time"
+          ]
+        }
+      ]
+    },
+    "doctor-availability": {
+      "title": "Doctor working hours",
+      "description": "Doctors set their own working days and hours, appointment length and whether they take online bookings. Needs the optional Doctor fields Available Days, Day Starts, Day Ends, Appointment Length and Online Booking; without them booking uses Mon–Fri, 9–5, 30 minutes.",
+      "grants": [
+        {
+          "role": "doctor",
+          "entity": "Doctor",
+          "actions": [
+            "read",
+            "update"
+          ],
+          "own": "self",
+          "fields": [
+            "Available Days",
+            "Day Starts",
+            "Day Ends",
+            "Appointment Length",
+            "Online Booking"
+          ]
+        }
+      ]
+    },
+    "doctor-prescribe": {
+      "title": "Doctors write prescriptions",
+      "description": "Doctors add prescriptions for their patients from an appointment. The Knack template only creates prescriptions when a doctor approves a refill request.",
+      "grants": [
+        {
+          "role": "doctor",
+          "entity": "Prescription",
+          "actions": [
+            "create"
+          ],
+          "own": "Doctor",
+          "fields": [
+            "Medication Given",
+            "Appointment",
+            "Patient",
+            "Date",
+            "Quantity",
+            "Notes"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "headless-knack-patient-scheduling",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/server-node",
+    "packages/server-firebase",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "access": "node scripts/access-report.mjs",
+    "dev": "npm run build -w @headless/core && npm run sync && npm run build -w @headless/server-node && node scripts/dev.mjs",
+    "build": "npm run build -w @headless/core && npm run build -w @headless/web && npm run build -w @headless/server-node",
+    "build:firebase": "npm run build -w @headless/core && npm run build -w @headless/web && npm run build -w @headless/server-firebase",
+    "start": "node packages/server-node/dist/main.js",
+    "setup": "node scripts/setup.mjs",
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test -w @headless/core",
+    "check:keys": "bash scripts/check-no-keys.sh",
+    "verify": "npm run check:keys && npm run build -w @headless/core && npm run typecheck && npm test && npm run build -w @headless/web && npm run build -w @headless/server-node"
+  }
+}
