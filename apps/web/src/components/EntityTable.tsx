@@ -3,6 +3,7 @@ import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { Button, DataTable, SearchInput, Select, type Column, type ColumnEdit, type SortState } from '../ui';
 import { rangeEnd, refName, useList, useUpdate, type Filter, type Rec } from '../lib/records';
 import { fieldOf, isSystemField, type EntityInfo, type FieldInfo } from '../lib/schema';
+import { useSession } from '../lib/session';
 import { useTablePrefs } from '../lib/tablePrefs';
 import { FieldValue } from './fields';
 import { useDebounced } from '../lib/hooks';
@@ -137,7 +138,10 @@ export const EntityTable = ({
   const [search, setSearch] = useState('');
   const q = useDebounced(search, 300);
 
-  const searchFields = fields.filter(searchable);
+  // A link to the signed-in person's own record (a patient's "Patient") is the same on every row: not worth searching.
+  const { me } = useSession();
+  const mine = new Set((me?.roles ?? []).map((r) => r.slug));
+  const searchFields = fields.filter((f) => searchable(f) && !(f.kind === 'connection' && f.target && mine.has(f.target)));
   const defaultSearchField =
     entity.identifier && searchFields.some((f) => f.slug === entity.identifier) ? entity.identifier : searchFields[0]?.slug;
   const [searchField, setSearchField] = useState<string | undefined>(defaultSearchField);
