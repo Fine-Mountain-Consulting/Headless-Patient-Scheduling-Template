@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowPathIcon, CalendarDaysIcon, ClipboardDocumentListIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline';
-import { Button, PageHeader } from '@fmc/knack-ui';
+import { Button, PageHeader } from '../../ui';
 import { useSession } from '../../lib/session';
 import { asBool, asText, rangeEnd, refId, refName, refs, useList, useRunAction, useUpdate, type Rec } from '../../lib/records';
 import { actionApplies, actionOf, type EntityInfo } from '../../lib/schema';

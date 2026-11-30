@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDaysIcon, ClockIcon, PlusIcon, SunIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, ConfirmDialog, cx, FormField, PageHeader, Select, Switch, TextInput } from '@fmc/knack-ui';
+import { Button, ConfirmDialog, cx, FormField, PageHeader, Select, Switch, TextInput } from '../../ui';
 import { asBool, asText, rangeEnd, useCreate, useDelete, useList, useRecord, useUpdate, type Rec } from '../../lib/records';
 import { entityOf, fieldOf, useSchema, type EntityInfo } from '../../lib/schema';
 import { addDays, formatRange, rangeValue, timezone, todayKey } from '../../lib/format';

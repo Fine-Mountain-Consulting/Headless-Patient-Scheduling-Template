@@ -4,7 +4,7 @@
  */
 import { useState } from 'react';
 import { PencilSquareIcon } from '@heroicons/react/24/outline';
-import { Button, PageHeader } from '@fmc/knack-ui';
+import { Button, PageHeader } from '../../ui';
 import { useSession } from '../../lib/session';
 import { asText, refs, useRecord, useUpdate } from '../../lib/records';
 import { useTitle } from '../../lib/hooks';

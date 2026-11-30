@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { ArrowDownTrayIcon, DocumentIcon, DocumentTextIcon, PhotoIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { Button, ConfirmDialog, PageHeader } from '@fmc/knack-ui';
+import { Button, ConfirmDialog, PageHeader } from '../../ui';
 import { asFile, asText, fileHref, refName, useCreate, useDelete, useList, type Rec } from '../../lib/records';
 import { fileSize, formatDate, todayKey } from '../../lib/format';
 import { useTitle } from '../../lib/hooks';

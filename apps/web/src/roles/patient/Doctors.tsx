@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CalendarDaysIcon, ChevronLeftIcon, IdentificationIcon, MapPinIcon, PhoneIcon } from '@heroicons/react/24/outline';
-import { Button, cx, PageHeader, SearchInput, Select } from '@fmc/knack-ui';
+import { Button, cx, PageHeader, SearchInput, Select } from '../../ui';
 import { asAddress, asFile, asName, asText, fileHref, refs, useList, useRecord, type Rec } from '../../lib/records';
 import { fieldOf, type EntityInfo } from '../../lib/schema';
 import { useDebounced, useTitle } from '../../lib/hooks';

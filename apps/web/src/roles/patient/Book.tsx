@@ -27,7 +27,7 @@ import {
   SunIcon,
   MoonIcon,
 } from '@heroicons/react/24/outline';
-import { Button, cx, TextArea } from '@fmc/knack-ui';
+import { Button, cx, TextArea } from '../../ui';
 import { api, ApiError } from '../../lib/api';
 import { asText, rangeEnd, refName, useDelete, useRecord } from '../../lib/records';
 import { addDays, formatRange, timezone, todayKey } from '../../lib/format';

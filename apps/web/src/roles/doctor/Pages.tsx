@@ -12,7 +12,7 @@ import {
   SunIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { cx, PageHeader, SearchInput, StatTile, Tabs } from '@fmc/knack-ui';
+import { cx, PageHeader, SearchInput, StatTile, Tabs } from '../../ui';
 import { useSession } from '../../lib/session';
 import { asBool, asText, rangeEnd, refName, refs, useList, useRecord, type ListParams, type Rec } from '../../lib/records';
 import { entityOf, useSchema, type EntityInfo } from '../../lib/schema';

@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { ArrowPathIcon, CheckIcon, ClipboardDocumentListIcon, PlusIcon } from '@heroicons/react/24/outline';
-import { Button, PageHeader, SearchInput } from '@fmc/knack-ui';
+import { Button, PageHeader, SearchInput } from '../../ui';
 import { asBool, asText, refId, refName, useCreate, useList, useRunAction, type Rec } from '../../lib/records';
 import { actionApplies, actionOf, type EntityInfo } from '../../lib/schema';
 import { formatDate, todayKey } from '../../lib/format';

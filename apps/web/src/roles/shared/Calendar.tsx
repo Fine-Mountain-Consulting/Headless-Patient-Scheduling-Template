@@ -3,11 +3,11 @@
  *
  * Everything is laid out in the PRACTICE's time zone (see lib/format), so a
  * doctor travelling still sees the 9:00 AM visit at 9:00 AM. The month view
- * is the shared knack-ui grid; week and day are a time grid drawn here.
+ * is the shared UI month grid (src/ui); week and day are a time grid drawn here.
  */
 import { useMemo } from 'react';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
-import { cx, MonthCalendar, type CalendarEvent } from '@fmc/knack-ui';
+import { cx, MonthCalendar, type CalendarEvent } from '../../ui';
 import { addDays, dayKey, formatTime, timezone, todayKey } from '../../lib/format';
 import { zoned } from '../../../../../packages/core/src/booking/slots';
 

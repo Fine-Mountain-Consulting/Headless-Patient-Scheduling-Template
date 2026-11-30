@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AdjustmentsHorizontalIcon, ArrowPathIcon, CheckIcon, ExclamationTriangleIcon, ShieldCheckIcon, CircleStackIcon, BoltIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
-import { Button, ConfirmDialog, cx, PageHeader, Select, StatTile, Switch } from '@fmc/knack-ui';
+import { Button, ConfirmDialog, cx, PageHeader, Select, StatTile, Switch } from '../../ui';
 import { api, ApiError } from '../../lib/api';
 import { asBool, asText, rangeEnd, refName, refs, useCreate, useDelete, useList, useUpdate, type Rec } from '../../lib/records';
 import { entityOf, useSchema } from '../../lib/schema';

@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRightIcon, CalendarDaysIcon, ClipboardDocumentListIcon, ClockIcon, DocumentArrowUpIcon, IdentificationIcon, UserIcon } from '@heroicons/react/24/outline';
-import { cx } from '@fmc/knack-ui';
+import { cx } from '../../ui';
 import { useSession } from '../../lib/session';
 import { asBool, asText, refName, useList } from '../../lib/records';
 import { entityOf, useSchema } from '../../lib/schema';

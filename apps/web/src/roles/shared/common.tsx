@@ -4,7 +4,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { cx } from '@fmc/knack-ui';
+import { cx } from '../../ui';
 import { api } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { asText, type Rec } from '../../lib/records';
