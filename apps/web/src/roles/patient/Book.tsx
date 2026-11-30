@@ -153,7 +153,10 @@ const BookWithDoctor = ({ doctor, replaceId, reasonRequired }: { doctor: Doctor;
   const tz = timezone();
   const today = todayKey();
   const lastDay = addDays(today, HORIZON_DAYS);
-  const old = useRecord('appointment', replaceId, 'patient-reschedule');
+  // Once the old appointment is being cancelled, stop watching it: refetching
+  // a record that was just deleted only earns a 404.
+  const [oldGone, setOldGone] = useState(false);
+  const old = useRecord('appointment', oldGone ? null : replaceId, 'patient-reschedule');
   const cancelOld = useDelete('appointment');
 
   const [month, setMonth] = useState(monthStart(today));
@@ -225,6 +228,8 @@ const BookWithDoctor = ({ doctor, replaceId, reasonRequired }: { doctor: Doctor;
       let replaced: 'yes' | 'failed' | null = null;
       if (replaceId) {
         try {
+          setOldGone(true);
+          qc.removeQueries({ queryKey: ['record', 'appointment', replaceId] });
           await cancelOld.mutateAsync({ id: replaceId, source: 'patient-reschedule', reason: 'Rescheduled' });
           replaced = 'yes';
         } catch {
