@@ -4,7 +4,6 @@ import {
   ArrowPathIcon,
   CalendarDaysIcon,
   ChevronLeftIcon,
-  ClipboardDocumentListIcon,
   ClockIcon,
   EnvelopeIcon,
   ListBulletIcon,
@@ -12,13 +11,14 @@ import {
   SunIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
-import { cx, PageHeader, SearchInput, StatTile, Tabs } from '../../ui';
+import { cx, PageHeader, StatTile, Tabs } from '../../ui';
 import { useSession } from '../../lib/session';
 import { asBool, asText, rangeEnd, refName, refs, useList, useRecord, type ListParams, type Rec } from '../../lib/records';
 import { entityOf, useSchema, type EntityInfo } from '../../lib/schema';
 import { addDays, age, dayKey, formatDate, formatDateLong, formatRange, formatTime, greeting, isPast, minutesBetween, todayKey } from '../../lib/format';
-import { useDebounced, useTitle } from '../../lib/hooks';
+import { useTitle } from '../../lib/hooks';
 import { RecordFields } from '../../components/fields';
+import { EntityTable } from '../../components/EntityTable';
 import { RecordDrawer } from '../../components/RecordDrawer';
 import { Avatar, Empty, InlineError, Page, Panel, Section, SkeletonRows, StatusPill, TextLink } from '../../components/ui';
 import { AppointmentRow, IconBubble, Row, apptEnd, isCancelled } from '../shared/cards';
@@ -26,7 +26,7 @@ import { ScheduleCalendar, type CalendarView, type TimedEvent } from '../shared/
 import { DetailList, useEntity } from '../shared/common';
 import { NotAvailable } from '../shared/EntityPages';
 import { personName } from '../patient/Doctors';
-import { PrescriptionDrawer, PrescriptionRow } from './Prescriptions';
+import { PrescriptionDrawer } from './Prescriptions';
 
 const useMyAppointments = (enabled: boolean, source: string) => useList('appointment', { rows: 1000, sort: 'dateTime', order: 'asc', source }, enabled);
 
@@ -198,7 +198,7 @@ export const DoctorSchedule = () => {
   const { data: schema } = useSchema();
   const entity = entityOf(schema, 'appointment');
   const list = useMyAppointments(Boolean(entity?.can.read), 'doctor-schedule');
-  const [mode, setMode] = useState<'calendar' | 'list'>('calendar');
+  const [mode, setMode] = useState<'calendar' | 'table'>('calendar');
   const [view, setView] = useState<CalendarView>('week');
   const [date, setDate] = useState(todayKey());
   const [openId, setOpenId] = useState<string | null>(null);
@@ -216,8 +216,6 @@ export const DoctorSchedule = () => {
       })),
     [records],
   );
-  const upcoming = records.filter((a) => !isPast(apptEnd(a) ?? a.dateTime));
-
   if (!schema) return null;
   if (!entity?.can.read) return <NotAvailable />;
   return (
@@ -226,7 +224,7 @@ export const DoctorSchedule = () => {
         title="My schedule"
         actions={
           <div className="inline-flex rounded-xl bg-steel-100 p-1">
-            {(['calendar', 'list'] as const).map((v) => (
+            {(['calendar', 'table'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -235,7 +233,7 @@ export const DoctorSchedule = () => {
                 className={cx('flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium', mode === v ? 'bg-white shadow-sm' : 'text-steel-600')}
               >
                 {v === 'calendar' ? <CalendarDaysIcon className="h-4 w-4" /> : <ListBulletIcon className="h-4 w-4" />}
-                {v === 'calendar' ? 'Calendar' : 'Upcoming'}
+                {v === 'calendar' ? 'Calendar' : 'Table'}
               </button>
             ))}
           </div>
@@ -244,16 +242,15 @@ export const DoctorSchedule = () => {
       {list.error && <InlineError error={list.error} onRetry={() => void list.refetch()} />}
       {mode === 'calendar' ? (
         <ScheduleCalendar view={view} onViewChange={setView} date={date} onDateChange={setDate} events={events} loading={list.isLoading} onEventClick={setOpenId} />
-      ) : list.isLoading ? (
-        <SkeletonRows rows={5} />
-      ) : upcoming.length === 0 ? (
-        <Empty icon={<CalendarDaysIcon className="h-6 w-6" />} title="No upcoming appointments" />
       ) : (
-        <Panel>
-          {upcoming.map((a) => (
-            <AppointmentRow key={a.id} appt={a} showPatient showDoctor={false} onOpen={() => setOpenId(a.id)} />
-          ))}
-        </Panel>
+        <EntityTable
+          entity={entity}
+          columns={['dateTime', 'patient', 'notes', 'status'].filter((c) => entity.readFields.includes(c))}
+          defaultSort={{ field: 'dateTime', order: 'desc' }}
+          onOpen={(r) => setOpenId(r.id)}
+          emptyTitle="No appointments"
+          source="doctor-schedule-table"
+        />
       )}
       <AppointmentDrawer entity={entity} id={openId} onClose={() => setOpenId(null)} />
     </Page>
@@ -266,41 +263,19 @@ export const DoctorPatients = () => {
   useTitle('Patients');
   const { schema, entity } = useEntity('patient');
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
-  const q = useDebounced(search, 300);
-  const list = useList('patient', { rows: 200, sort: entity?.readFields.includes('name') ? 'name' : undefined, order: 'asc', q, source: 'doctor-patients' }, Boolean(entity?.can.read && entity.listable));
   if (!schema) return null;
   if (!entity?.can.read || !entity.listable) return <NotAvailable />;
-  const records = list.data?.records ?? [];
   return (
     <Page>
-      <PageHeader title="Patients" description={list.data ? `${list.data.total} patient${list.data.total === 1 ? '' : 's'}` : undefined} />
-      <SearchInput value={search} onChange={setSearch} placeholder="Search by name…" className="max-w-md" />
-      {list.isLoading ? (
-        <SkeletonRows rows={5} />
-      ) : list.error ? (
-        <InlineError error={list.error} onRetry={() => void list.refetch()} />
-      ) : records.length === 0 ? (
-        <Empty icon={<UserGroupIcon className="h-6 w-6" />} title={q ? `No patients match “${q}”` : 'No patients yet'} />
-      ) : (
-        <Panel>
-          {records.map((p) => {
-            const name = personName(p.name) || 'Patient';
-            const a = age(p.birthdate);
-            return (
-              <Row key={p.id} onClick={() => navigate(`/doctor/patients/${p.id}`)}>
-                <Avatar name={name} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-steel-900">{name}</p>
-                  <p className="truncate text-sm text-steel-500">
-                    {[a !== null ? `${a} yrs` : '', asText(p.birthdate) && `Born ${formatDate(p.birthdate)}`, asText(p.phone), asText(p.email)].filter(Boolean).join(' · ')}
-                  </p>
-                </div>
-              </Row>
-            );
-          })}
-        </Panel>
-      )}
+      <PageHeader title="Patients" description="Open a patient to see their record." />
+      <EntityTable
+        entity={entity}
+        columns={['name', 'birthdate', 'phone', 'email'].filter((c) => entity.readFields.includes(c))}
+        defaultSort={entity.readFields.includes('name') ? { field: 'name', order: 'asc' } : undefined}
+        onOpen={(r) => navigate(`/doctor/patients/${r.id}`)}
+        emptyTitle="No patients yet"
+        source="doctor-patients"
+      />
     </Page>
   );
 };
@@ -393,18 +368,28 @@ export const PatientRecord = () => {
             </Panel>
           )}
           {active === 'appointments' && appts && (
-            <PatientTab query={apptList} empty="No appointments for this patient" icon={CalendarDaysIcon}>
-              {(apptList.data?.records ?? []).map((r) => (
-                <AppointmentRow key={r.id} appt={r} onOpen={() => setOpenAppt(r.id)} />
-              ))}
-            </PatientTab>
+            <EntityTable
+              entity={appts}
+              parent={apptParams?.parent}
+              filters={apptParams?.filters}
+              columns={['dateTime', 'doctor', 'notes', 'status'].filter((c) => appts.readFields.includes(c))}
+              defaultSort={{ field: 'dateTime', order: 'desc' }}
+              onOpen={(r) => setOpenAppt(r.id)}
+              emptyTitle="No appointments for this patient"
+              source="doctor-patient-appointments"
+            />
           )}
           {active === 'prescriptions' && rx && (
-            <PatientTab query={rxList} empty="No prescriptions for this patient" icon={ClipboardDocumentListIcon}>
-              {(rxList.data?.records ?? []).map((r) => (
-                <PrescriptionRow key={r.id} r={r} showPatient={false} onOpen={() => setOpenRx(r.id)} />
-              ))}
-            </PatientTab>
+            <EntityTable
+              entity={rx}
+              parent={rxParams?.parent}
+              filters={rxParams?.filters}
+              columns={['medicationGiven', 'quantity', 'date', 'appointment'].filter((c) => rx.readFields.includes(c))}
+              defaultSort={rx.readFields.includes('date') ? { field: 'date', order: 'desc' } : undefined}
+              onOpen={(r) => setOpenRx(r.id)}
+              emptyTitle="No prescriptions for this patient"
+              source="doctor-patient-prescriptions"
+            />
           )}
           {appts && <AppointmentDrawer entity={appts} id={openAppt} onClose={() => setOpenAppt(null)} />}
           {rx && <PrescriptionDrawer entity={rx} id={openRx} onClose={() => setOpenRx(null)} />}
@@ -413,25 +398,3 @@ export const PatientRecord = () => {
     </Page>
   );
 };
-
-const PatientTab = ({
-  query,
-  empty,
-  icon: Icon,
-  children,
-}: {
-  query: { isLoading: boolean; error: unknown; refetch: () => unknown; data?: { records: Rec[] } };
-  empty: string;
-  icon: typeof CalendarDaysIcon;
-  children: React.ReactNode;
-}) =>
-  query.isLoading ? (
-    <SkeletonRows rows={3} />
-  ) : query.error ? (
-    <InlineError error={query.error} onRetry={() => void query.refetch()} />
-  ) : !query.data?.records.length ? (
-    <Empty icon={<Icon className="h-6 w-6" />} title={empty} />
-  ) : (
-    <Panel>{children}</Panel>
-  );
-

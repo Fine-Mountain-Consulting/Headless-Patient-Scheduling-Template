@@ -27,6 +27,11 @@ export interface EntityTableProps {
   source?: string;
   /** Edit cells in place where the role may update the field. Default true. */
   inlineEdit?: boolean;
+  /**
+   * Columns the screen adds beside the Knack fields: a value looked up from
+   * another table, or a row button. Shown at the end unless `columns` places them.
+   */
+  extraColumns?: Array<Column<Rec>>;
 }
 
 /** Fields that can be columns at all. Rich text and passwords never are. */
@@ -93,6 +98,7 @@ export const EntityTable = ({
   pageSize = 25,
   source,
   inlineEdit = true,
+  extraColumns,
 }: EntityTableProps) => {
   const parentSlug = parent?.field;
   const tableSource = source ?? entity.slug;
@@ -113,7 +119,8 @@ export const EntityTable = ({
    * too, without a code change.
    */
   const defaults = useMemo(() => {
-    const initial = columns ?? fields.slice(0, maxColumns).map((f) => f.slug);
+    const base = columns ?? fields.slice(0, maxColumns).map((f) => f.slug);
+    const initial = [...base, ...(extraColumns ?? []).map((c) => c.key).filter((k) => !base.includes(k))];
     return {
       layout: { order: initial, hidden: fields.map((f) => f.slug).filter((s) => !initial.includes(s)) },
       sort: defaultSort,
@@ -121,7 +128,7 @@ export const EntityTable = ({
       groupBy: null,
       filters: {},
     };
-  }, [columns, fields, maxColumns, defaultSort, pageSize]);
+  }, [columns, fields, maxColumns, defaultSort, pageSize, extraColumns]);
 
   const { prefs, update: setPrefs, reset } = useTablePrefs(`${entity.slug}:${tableSource}`, defaults);
   const [page, setPage] = useState(1);
@@ -149,8 +156,8 @@ export const EntityTable = ({
   const [editError, setEditError] = useState<string | null>(null);
 
   const cols = useMemo<Array<Column<Rec>>>(
-    () =>
-      fields.map((f) => ({
+    () => [
+      ...fields.map((f) => ({
         key: f.slug,
         header: f.name,
         sortable: sortable(f),
@@ -161,7 +168,9 @@ export const EntityTable = ({
         // re-checks every write against the record, so this is courtesy.
         edit: canEditCells && entity.updateFields.includes(f.slug) && !f.readOnly ? editorFor(f) : undefined,
       })),
-    [fields, entity, canEditCells],
+      ...(extraColumns ?? []),
+    ],
+    [fields, entity, canEditCells, extraColumns],
   );
 
   const filters: Filter[] = [
