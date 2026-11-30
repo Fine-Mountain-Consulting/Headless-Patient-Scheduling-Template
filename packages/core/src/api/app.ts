@@ -670,9 +670,12 @@ export class HeadlessApp {
 
     const clientRules = this.clientFilters(q.get('filters'), entity, readable);
     const search = (q.get('q') ?? '').trim().slice(0, 100);
+    /** Search on a connection (an appointment's Patient): matched on the linked record's name, below. */
+    let connectionSearch: { key: string; text: string } | null = null;
     if (search) {
       const field = this.searchField(entity, q.get('searchField'), readable);
-      if (field) clientRules.push({ field: field.key, operator: 'contains', value: search });
+      if (field?.kind === 'connection') connectionSearch = { key: field.key, text: search.toLowerCase() };
+      else if (field) clientRules.push({ field: field.key, operator: 'contains', value: search });
     }
 
     const sortSlug = q.get('sort');
@@ -680,6 +683,32 @@ export class HeadlessApp {
     if (sortField && !readable.has(sortField.key)) throw new HttpError(400, 'Cannot sort on that field.');
     const page = clampInt(q.get('page'), 1, 10_000, 1);
     const rowsPerPage = clampInt(q.get('rows'), 1, 1000, 25);
+
+    // Knack filters a connection by record id only, so a search by name runs
+    // here: Knack applies the scope (and any client filters), then rows whose
+    // linked record's name contains the text are kept. Scope is never relaxed.
+    if (connectionSearch) {
+      const orWithClient = scope.match === 'or' && clientRules.length > 0;
+      const knackRules = scope.match === 'or' ? (orWithClient ? clientRules : scope.rules) : [...scope.rules, ...clientRules];
+      const knackMatch = scope.match === 'or' && !orWithClient ? 'or' : 'and';
+      const { records: all, truncated } = await this.knack.listAll(
+        entity.objectKey,
+        { filters: knackRules.length ? { match: knackMatch, rules: knackRules } : undefined, sortField: sortField?.key, sortOrder: q.get('order') === 'desc' ? 'desc' : 'asc' },
+        MEMORY_FILTER_CAP,
+      );
+      if (truncated) console.warn(`list: searched ${entity.slug} in memory from the first ${MEMORY_FILTER_CAP} records only.`);
+      const { key, text } = connectionSearch;
+      const kept = all
+        .filter((r) => !orWithClient || scope.rules.some((rule) => matchesRule(r, rule)))
+        .filter((r) => {
+          const raw = r[`${key}_raw`];
+          return Array.isArray(raw) && raw.some((c) => String((c as { identifier?: unknown }).identifier ?? '').toLowerCase().includes(text));
+        });
+      const pages = Math.max(1, Math.ceil(kept.length / rowsPerPage));
+      const records = kept.slice((page - 1) * rowsPerPage, page * rowsPerPage).map((r) => toDto(r, entity, readable));
+      await this.log(ctx, { kind: 'list', entity: entity.slug, count: records.length, recordId: parent?.id, source: q.get('source') ?? undefined });
+      return json(200, { records, total: kept.length, pages, page });
+    }
 
     // Scope is a top-level AND. A flat OR scope can only stand alone in a
     // Knack filter (Knack ignores nested groups, which would silently widen

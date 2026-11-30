@@ -37,7 +37,8 @@ export interface EntityTableProps {
 /** Fields that can be columns at all. Rich text and passwords never are. */
 const columnable = (f: FieldInfo) => !isSystemField(f) && f.kind !== 'password' && f.kind !== 'rich_text' && f.kind !== 'roles';
 const sortable = (f: FieldInfo) => !['connection', 'file', 'image', 'address', 'computed', 'other'].includes(f.kind);
-const searchable = (f: FieldInfo) => ['short_text', 'name', 'email', 'phone', 'paragraph_text'].includes(f.kind);
+/** Connections are searched by the linked record's name (an appointment's patient or doctor). */
+const searchable = (f: FieldInfo) => ['short_text', 'name', 'email', 'phone', 'paragraph_text', 'connection'].includes(f.kind);
 /** Choice fields with a short list make good filters; free text makes a worse search box. */
 const filterable = (f: FieldInfo) => f.kind === 'choice' && (f.options?.length ?? 0) > 0 && (f.options?.length ?? 0) <= 30;
 const MAX_FILTERS = 3;
